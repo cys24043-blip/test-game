@@ -1,5 +1,1181 @@
-<html>
-    <body>
-        hi
-    </body>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>無毒防線 PRO - Boss 特效與自動讀圖版</title>
+<style>
+  :root {
+    --bg: #180c07;
+    --panel: rgba(42, 22, 13, 0.93);
+    --border: rgba(251, 146, 60, 0.42);
+    --cyan: #fb923c;
+    --pink: #fb7185;
+    --amber: #fbbf24;
+    --text: #fff7ed;
+    --muted: #d6b8a2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  }
+  #app {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    background: radial-gradient(circle at 50% 0%, #3d1c0c 0%, #180c07 72%);
+  }
+
+  button {
+    font-family: inherit; cursor: pointer; border: none; outline: none;
+    transition: transform 0.12s, filter 0.15s, border-color 0.15s, background 0.15s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(24, 12, 7, 0.88); backdrop-filter: blur(8px);
+    padding: 14px; overflow: hidden;
+  }
+  .overlay.hidden { display: none; }
+
+  /* 主介面 */
+  .menu-header {
+    width: min(980px, 100%); display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; flex-wrap: wrap; gap: 10px;
+  }
+  .title-wrap h1 {
+    font-size: clamp(22px, 3.2vw, 34px); letter-spacing: 2px;
+    background: linear-gradient(90deg, #fde047, #fb923c, #f43f5e);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 24px rgba(251, 146, 60, 0.28);
+  }
+  .title-wrap p { font-size: 12px; color: var(--muted); }
+  .menu-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .gem-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.52);
+    font-weight: 700; color: #fef3c7; font-size: 13px;
+  }
+  .btn-shop {
+    padding: 7px 14px; border-radius: 10px; font-weight: 700; font-size: 13px;
+    background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+  }
+  .btn-upload {
+    padding: 6px 10px; border-radius: 9px; font-weight: 700; font-size: 12px;
+    background: rgba(251, 191, 36, 0.18); border: 1px dashed #fbbf24; color: #fef3c7;
+  }
+  .btn-upload.loaded {
+    background: rgba(52, 211, 153, 0.22); border: 1px solid #34d399; color: #a7f3d0;
+  }
+
+  .mode-bar {
+    width: min(980px, 100%); display: flex; align-items: center; justify-content: center;
+    gap: 8px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .mode-btn {
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(54, 28, 16, 0.85); border: 1px solid rgba(251, 146, 60, 0.28); color: var(--muted);
+  }
+  .mode-btn.selected {
+    background: rgba(251, 146, 60, 0.24); border-color: var(--cyan); color: #ffedd5;
+    box-shadow: 0 0 12px rgba(251, 146, 60, 0.38);
+  }
+  .mode-btn.hard.selected { background: rgba(244, 63, 94, 0.24); border-color: var(--pink); color: #ffe4e6; }
+  .mode-btn.endless.selected { background: rgba(234, 88, 12, 0.28); border-color: #fb923c; color: #ffedd5; }
+  .mode-btn.fast.selected { background: rgba(251, 191, 36, 0.24); border-color: var(--amber); color: #fef3c7; }
+
+  .map-grid {
+    width: min(980px, 100%); display: grid;
+    grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px;
+  }
+  @media (max-width: 780px) { .map-grid { grid-template-columns: repeat(2, 1fr); } }
+  .map-card {
+    background: var(--panel); border: 1px solid rgba(251, 146, 60, 0.25);
+    border-radius: 12px; padding: 10px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 6px;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .map-card:hover { transform: translateY(-2px); border-color: var(--amber); }
+  .map-card.selected {
+    border-color: var(--amber);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.42);
+  }
+  .map-card canvas {
+    width: 100%; aspect-ratio: 16 / 9; border-radius: 8px;
+    background: #22110a; display: block;
+  }
+  .map-name { font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .map-diff { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(251, 146, 60, 0.22); color: #fed7aa; }
+  .map-desc { font-size: 11px; color: var(--muted); }
+  .btn-map-up {
+    width: 100%; padding: 4px 6px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    background: rgba(251, 191, 36, 0.16); border: 1px dashed rgba(251, 191, 36, 0.55); color: #fde68a;
+  }
+  .btn-map-up.loaded {
+    background: rgba(52, 211, 153, 0.22); border: 1px solid #34d399; color: #a7f3d0;
+  }
+
+  .btn-start {
+    padding: 12px 44px; border-radius: 12px; font-size: 17px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(135deg, #f97316, #e11d48); color: #fff;
+    box-shadow: 0 0 24px rgba(249, 115, 22, 0.45);
+  }
+  .btn-start:hover { filter: brightness(1.12); transform: scale(1.03); }
+
+  /* 資源站 */
+  .shop-panel {
+    width: min(940px, 100%); max-height: 92%;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+  }
+  .shop-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid rgba(251, 146, 60, 0.22); padding-bottom: 10px;
+  }
+  .shop-top h2 { font-size: 20px; color: var(--amber); letter-spacing: 1px; }
+  .btn-close {
+    padding: 6px 14px; border-radius: 8px; background: rgba(244, 63, 94, 0.22);
+    border: 1px solid rgba(244, 63, 94, 0.55); color: #fecdd3; font-weight: 700;
+  }
+  .shop-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+    gap: 10px; overflow-y: auto; padding-right: 4px;
+  }
+  .shop-item {
+    background: rgba(50, 26, 15, 0.92); border: 1px solid rgba(251, 146, 60, 0.28);
+    border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .shop-item.owned { border-color: rgba(251, 191, 36, 0.65); }
+  .shop-item-head { display: flex; align-items: center; gap: 8px; }
+  .shop-icon {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 18px; background: rgba(255, 237, 213, 0.08); border: 1px solid rgba(251, 146, 60, 0.24);
+  }
+  .shop-name { font-weight: 700; font-size: 14px; }
+  .shop-role { font-size: 11px; color: var(--amber); }
+  .shop-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .shop-stats { font-size: 11px; color: #fed7aa; display: flex; justify-content: space-between; }
+  .btn-buy {
+    width: 100%; padding: 7px; border-radius: 8px; font-weight: 700; font-size: 13px;
+    background: linear-gradient(135deg, #f97316, #ea580c); color: #fff;
+  }
+  .btn-buy.owned { background: rgba(251, 191, 36, 0.18); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.45); cursor: default; }
+
+  /* 遊戲 HUD */
+  #hud-top {
+    height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; background: rgba(34, 17, 10, 0.94);
+    border-bottom: 1px solid rgba(251, 146, 60, 0.28); gap: 8px; font-size: 13px;
+  }
+  .hud-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .stat-pill {
+    padding: 4px 10px; border-radius: 8px; background: rgba(255, 237, 213, 0.07);
+    border: 1px solid rgba(251, 146, 60, 0.2); font-weight: 700; white-space: nowrap;
+  }
+  .stat-gold { color: var(--amber); }
+  .stat-hp { color: #fda4af; }
+  .stat-wave { color: #fdba74; }
+  .stat-gem { color: #fde68a; }
+  .stat-mode { color: #fb923c; font-size: 11px; }
+
+  .hud-btn {
+    padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    background: rgba(251, 146, 60, 0.16); border: 1px solid rgba(251, 146, 60, 0.45); color: #ffedd5;
+    white-space: nowrap;
+  }
+  .hud-btn.active { background: var(--cyan); color: #271207; }
+  .hud-btn.auto-on {
+    background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: #fde047; color: #fff;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  }
+  .hud-btn.danger { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.5); color: #fecdd3; }
+
+  /* 危機 Boss 血條 */
+  #boss-bar {
+    position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
+    width: min(440px, 82%); background: rgba(42, 18, 12, 0.92);
+    border: 1px solid rgba(244, 63, 94, 0.7); border-radius: 999px;
+    padding: 4px 12px; z-index: 5; display: none;
+  }
+  #boss-bar .label { font-size: 11px; font-weight: 700; color: #fecdd3; text-align: center; margin-bottom: 2px; }
+  .boss-track { width: 100%; height: 8px; background: rgba(255, 237, 213, 0.14); border-radius: 999px; overflow: hidden; }
+  #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #e11d48, #fb923c, #fbbf24); transition: width 0.1s; }
+
+  /* ★ Boss 出場警報橫幅與紅閃效果 */
+  #boss-warning {
+    position: absolute; inset: 0; z-index: 10; pointer-events: none;
+    display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(225, 29, 72, 0.05) 35%, rgba(225, 29, 72, 0.42) 100%);
+    animation: bossFlash 0.45s infinite alternate;
+  }
+  #boss-warning.show { display: flex; }
+  .boss-banner {
+    width: 100%; padding: 18px 0; text-align: center;
+    background: linear-gradient(90deg, rgba(159,18,57,0) 0%, rgba(190,18,60,0.94) 20%, rgba(225,29,72,0.96) 50%, rgba(190,18,60,0.94) 80%, rgba(159,18,57,0) 100%);
+    border-top: 3px solid #fde047; border-bottom: 3px solid #fde047;
+    box-shadow: 0 0 36px rgba(225, 29, 72, 0.85);
+    animation: bannerSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .boss-banner .bw-sub { font-size: 14px; font-weight: 800; color: #fde047; letter-spacing: 6px; margin-bottom: 4px; }
+  .boss-banner .bw-title { font-size: clamp(26px, 4vw, 38px); font-weight: 900; color: #fff; letter-spacing: 4px; text-shadow: 0 0 18px #fef08a; }
+  @keyframes bossFlash { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes bannerSlide { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+
+  /* 畫布區 */
+  #stage-wrap {
+    position: relative; flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #game-canvas {
+    display: block; max-width: 100%; max-height: 100%;
+    cursor: crosshair; touch-action: none;
+  }
+
+  /* 選取防禦塔升級面板 */
+  #tower-panel {
+    position: absolute; bottom: 8px; right: 8px; z-index: 6;
+    background: rgba(42, 22, 13, 0.95); border: 1px solid var(--amber);
+    border-radius: 12px; padding: 10px 12px; width: 215px;
+    display: none; flex-direction: column; gap: 6px; font-size: 12px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.65);
+  }
+  #tower-panel .tp-title { font-weight: 800; font-size: 13px; color: var(--amber); display: flex; justify-content: space-between; }
+  #tower-panel .tp-stats { color: #fed7aa; line-height: 1.45; }
+  .tp-btns { display: flex; gap: 6px; margin-top: 2px; }
+  .tp-btns button { flex: 1; padding: 6px; border-radius: 7px; font-weight: 700; font-size: 12px; }
+  #btn-upgrade { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; }
+  #btn-sell { background: rgba(244, 63, 94, 0.24); border: 1px solid rgba(244, 63, 94, 0.5); color: #fecdd3; }
+
+  /* 底部建造欄 */
+  #hud-bottom {
+    height: 76px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px; gap: 8px; background: rgba(34, 17, 10, 0.96);
+    border-top: 1px solid rgba(251, 146, 60, 0.28);
+  }
+  #tower-bar {
+    flex: 1; display: flex; align-items: center; gap: 6px;
+    overflow-x: auto; height: 100%; padding-bottom: 2px;
+  }
+  #tower-bar::-webkit-scrollbar { height: 4px; }
+  #tower-bar::-webkit-scrollbar-thumb { background: rgba(251, 146, 60, 0.45); border-radius: 4px; }
+
+  .t-card {
+    flex-shrink: 0; min-width: 82px; height: 60px; padding: 4px 6px;
+    border-radius: 10px; background: rgba(54, 28, 16, 0.92);
+    border: 1px solid rgba(251, 146, 60, 0.3);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--text); position: relative;
+  }
+  .t-card:hover { border-color: var(--amber); }
+  .t-card.selected { border-color: var(--amber); background: rgba(251, 191, 36, 0.18); box-shadow: 0 0 12px rgba(251, 191, 36, 0.35); }
+  .t-card.cant-afford { opacity: 0.45; }
+  .t-card .t-icon { font-size: 18px; line-height: 1; height: 24px; display: grid; place-items: center; }
+  .t-card .t-icon img { width: 24px; height: 24px; object-fit: contain; border-radius: 4px; }
+  .t-card .t-name { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .t-card .t-cost { font-size: 11px; color: var(--amber); font-weight: 700; }
+  .t-card .t-tag {
+    position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--muted); font-weight: 700;
+  }
+
+  .wave-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  #btn-next-wave {
+    height: 54px; padding: 0 16px; border-radius: 10px;
+    font-weight: 800; font-size: 13px; letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #f97316, #f59e0b); color: #fff;
+    box-shadow: 0 0 14px rgba(249, 115, 22, 0.45); white-space: nowrap;
+  }
+
+  /* 結算視窗 */
+  .result-box {
+    width: min(420px, 92%); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px; text-align: center; display: flex; flex-direction: column; gap: 12px;
+  }
+  .result-box h2 { font-size: 26px; }
+  .tip-box {
+    font-size: 12px; color: #fde68a; background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.38); border-radius: 10px; padding: 8px 12px; line-height: 1.5;
+  }
+  .result-btns { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud-top">
+    <div class="hud-group">
+      <div class="stat-pill stat-gold">🛡️ <span id="ui-gold">260</span></div>
+      <div class="stat-pill stat-hp">❤️ <span id="ui-hp">20</span></div>
+      <div class="stat-pill stat-wave">🌊 <span id="ui-wave">0</span>/<span id="ui-maxwave">15</span></div>
+      <div class="stat-pill stat-gem">🏅 <span id="ui-gems">0</span></div>
+      <div class="stat-pill stat-mode" id="ui-mode">標準</div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-auto" title="自動開始下一波">⚡自動</button>
+      <button class="hud-btn active" id="btn-s1">1x</button>
+      <button class="hud-btn" id="btn-s2">2x</button>
+      <button class="hud-btn" id="btn-s3">3x</button>
+      <button class="hud-btn" id="btn-pause">⏸</button>
+      <button class="hud-btn" id="btn-sound">🔊</button>
+      <button class="hud-btn danger" id="btn-home">主介面</button>
+    </div>
+  </div>
+
+  <div id="stage-wrap">
+    <canvas id="game-canvas" width="960" height="540"></canvas>
+    <div id="boss-warning">
+      <div class="boss-banner">
+        <div class="bw-sub">⚠️ DANGER WARNING ⚠️</div>
+        <div class="bw-title" id="bw-title">危機來襲！</div>
+      </div>
+    </div>
+    <div id="boss-bar">
+      <div class="label" id="boss-name">危機</div>
+      <div class="boss-track"><div id="boss-fill"></div></div>
+    </div>
+    <div id="tower-panel">
+      <div class="tp-title"><span id="tp-name">拒毒哨站</span><span id="tp-lv">Lv.1</span></div>
+      <div class="tp-stats" id="tp-stats"></div>
+      <div class="tp-btns">
+        <button id="btn-upgrade">強化</button>
+        <button id="btn-sell">撤除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div id="tower-bar"></div>
+    <div class="wave-ctrl">
+      <button id="btn-next-wave">開始第 1 波</button>
+    </div>
+  </div>
+
+  <div id="menu-overlay" class="overlay">
+    <div class="menu-header">
+      <div class="title-wrap">
+        <h1>無毒防線 PRO</h1>
+        <p>已啟用 Boss 震撼出場特效與自動讀取圖片（campus.jpg / community.jpg / city.jpg / future.jpg）。</p>
+      </div>
+      <div class="menu-actions">
+        <input type="file" id="sprite-upload" accept="image/*" style="display:none">
+        <input type="file" id="soldier-upload" accept="image/*" style="display:none">
+        <input type="file" id="single-map-upload" accept="image/*" style="display:none">
+        <button class="btn-upload" id="btn-upload-sheet">🖼️ 備用圖鑑上傳</button>
+        <button class="btn-upload" id="btn-upload-soldier">🧑‍✈️ 備用士兵上傳</button>
+        <div class="gem-pill">🏅 <span id="menu-gems">0</span></div>
+        <button class="btn-shop" id="btn-open-shop">🏥 禁毒資源站</button>
+      </div>
+    </div>
+    <div class="mode-bar" id="mode-bar"></div>
+    <div class="map-grid" id="map-grid"></div>
+    <button class="btn-start" id="btn-start-game">開始守護</button>
+  </div>
+
+  <div id="shop-overlay" class="overlay hidden">
+    <div class="shop-panel">
+      <div class="shop-top">
+        <h2>🏥 禁毒資源站（永久解鎖）</h2>
+        <div class="menu-actions">
+          <div class="gem-pill">🏅 <span id="shop-gems">0</span></div>
+          <button class="btn-close" id="btn-close-shop">返回</button>
+        </div>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <div id="result-overlay" class="overlay hidden">
+    <div class="result-box">
+      <h2 id="res-title">防線失守</h2>
+      <p id="res-desc" style="color:var(--muted);font-size:14px;"></p>
+      <div class="tip-box" id="res-tip">遠離毒品，遇見誘惑時勇敢拒絕，並向家人、老師或專業社工求助。</div>
+      <div class="result-btns">
+        <button class="btn-start" style="padding:10px 22px;font-size:14px;" id="btn-retry">再守一次</button>
+        <button class="btn-shop" id="btn-res-home">回主介面</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ===== 音效系統（新增 Boss 低沉警報聲） =====
+  let audioCtx = null;
+  let soundOn = true;
+  function playTone(freq, dur = 0.08, type = 'sine', vol = 0.06) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function playBossSiren() {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.48].forEach(offset => {
+        const t = audioCtx.currentTime + offset;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(160, t);
+        o.frequency.linearRampToValueAtTime(340, t + 0.22);
+        o.frequency.linearRampToValueAtTime(140, t + 0.42);
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + 0.45);
+      });
+    } catch (e) {}
+  }
+
+  // ===== 永久存檔 =====
+  const SAVE_KEY = 'drugfree_td_pro_v5';
+  let save = { gems: 220, unlocked: [] };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      save.gems = typeof parsed.gems === 'number' ? parsed.gems : 220;
+      save.unlocked = Array.isArray(parsed.unlocked) ? parsed.unlocked : [];
+    }
+  } catch (e) {}
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    document.getElementById('menu-gems').textContent = save.gems;
+    document.getElementById('shop-gems').textContent = save.gems;
+    document.getElementById('ui-gems').textContent = save.gems;
+  }
+
+  // ===== 圖片資源管理（自動從同資料夾讀取，也保留手動上傳備用） =====
+  const sprites = {};
+  const spriteUrls = {};
+  let soldierSprite = null;
+  const mapBgImages = {};
+  let uploadingMapId = null;
+
+  const TOWER_SPRITE_IDS = ['mg', 'cannon', 'frost', 'sniper', 'eco', 'spawn'];
+  const ENEMY_SPRITE_IDS = ['normal', 'fast', 'tank', 'swarm', 'boss1', 'boss2', 'boss3'];
+
+  function sliceSpriteSheet(img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const cutRegion = (id, rx, ry, rw, rh) => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      g.drawImage(img, rx * iw, ry * ih, rw * iw, rh * ih, 0, 0, 128, 128);
+      const data = g.getImageData(0, 0, 128, 128);
+      const d = data.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 232 && d[i + 1] > 224 && d[i + 2] > 205) d[i + 3] = 0;
+      }
+      g.putImageData(data, 0, 0);
+      sprites[id] = c;
+      spriteUrls[id] = c.toDataURL('image/png');
+    };
+    TOWER_SPRITE_IDS.forEach((id, idx) => cutRegion(id, 0.03 + idx * 0.156, 0.14, 0.15, 0.36));
+    ENEMY_SPRITE_IDS.forEach((id, idx) => cutRegion(id, 0.025 + idx * 0.136, 0.65, 0.134, 0.25));
+    const btn = document.getElementById('btn-upload-sheet');
+    btn.classList.add('loaded'); btn.textContent = '✅ 已載入圖鑑';
+    renderTowerBar();
+  }
+
+  function processSoldierImage(img) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, 128, 128);
+    const data = g.getImageData(0, 0, 128, 128);
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 235 && d[i + 1] > 228 && d[i + 2] > 210) d[i + 3] = 0;
+    }
+    g.putImageData(data, 0, 0);
+    soldierSprite = c;
+    const btn = document.getElementById('btn-upload-soldier');
+    btn.classList.add('loaded'); btn.textContent = '✅ 已載入士兵';
+  }
+
+  document.getElementById('btn-upload-sheet').onclick = () => document.getElementById('sprite-upload').click();
+  document.getElementById('sprite-upload').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => sliceSpriteSheet(img); img.src = r.result; };
+    r.readAsDataURL(f);
+  };
+
+  document.getElementById('btn-upload-soldier').onclick = () => document.getElementById('soldier-upload').click();
+  document.getElementById('soldier-upload').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => processSoldierImage(img); img.src = r.result; };
+    r.readAsDataURL(f);
+  };
+
+  document.getElementById('single-map-upload').onchange = (e) => {
+    const f = e.target.files[0]; if (!f || !uploadingMapId) return;
+    const targetId = uploadingMapId;
+    const r = new FileReader(); r.onload = () => {
+      const img = new Image();
+      img.onload = () => { mapBgImages[targetId] = img; renderMaps(); playTone(520, 0.12, 'triangle', 0.08); };
+      img.src = r.result;
+    };
+    r.readAsDataURL(f);
+  };
+
+  // ===== 禁毒小貼士 =====
+  const TIPS = [
+    '「免費試一次」往往是成癮的開始，堅定說不！',
+    'K仔、大麻、冰毒皆會損害大腦與健康。',
+    '感到壓力時，運動、聽音樂或找朋友傾訴更有益。',
+    '遠離毒品誘惑，保護自己與身邊重要的人。',
+    '遇到可疑情況，立即離開並向師長或社工求助。'
+  ];
+
+  // ===== 遊戲常數 =====
+  const W = 960, H = 540, GRID = 45;
+
+  const MODES = [
+    { id: 'standard', name: '標準守護', cls: '', desc: '15 波｜20 HP｜均衡節奏', maxWaves: 15, hp: 20, gold: 260, hpMul: 1, spdMul: 1, gemMul: 1 },
+    { id: 'fast', name: '極速宣導', cls: 'fast', desc: '15 波｜誘惑速度 +35%｜勳章 +25%', maxWaves: 15, hp: 20, gold: 300, hpMul: 1, spdMul: 1.35, gemMul: 1.25 },
+    { id: 'hard', name: '硬核挑戰', cls: 'hard', desc: '15 波｜10 HP｜難度 +45%｜勳章 2x', maxWaves: 15, hp: 10, gold: 260, hpMul: 1.45, spdMul: 1.1, gemMul: 2 },
+    { id: 'endless', name: '無盡防線', cls: 'endless', desc: '無限波次｜持續守護健康', maxWaves: 999, hp: 25, gold: 300, hpMul: 1.05, spdMul: 1.05, gemMul: 1.2 }
+  ];
+
+  // ★ 精準對齊 4 張地圖，並設定自動讀取的 imgSrc 檔名（或換成你的圖片網址）
+  const MAPS = [
+    {
+      id: 'campus', name: '陽光校園', diff: '普通', color: '#fbbf24',
+      imgSrc: 'campus.jpg',
+      desc: '已對齊：校門→花圃→操場長路→右側出口',
+      path: [
+        [0,136], [238,136], [268,166], [268,388], [308,415],
+        [490,415], [516,385], [516,185], [552,158], [768,158],
+        [790,185], [790,398], [820,420], [960,420]
+      ]
+    },
+    {
+      id: 'community', name: '安心社區', diff: '中等', color: '#fb923c',
+      imgSrc: 'community.jpg',
+      desc: '已對齊：社區長街→右轉公園→折返中路',
+      path: [
+        [0,115], [748,115], [778,150], [778,442], [748,472],
+        [232,472], [202,440], [202,262], [236,232], [588,232],
+        [612,262], [612,315], [642,332], [960,332]
+      ]
+    },
+    {
+      id: 'city', name: '青年廣場', diff: '困難', color: '#f43f5e',
+      imgSrc: 'city.jpg',
+      desc: '已對齊：滑板場→中央花壇→籃球場旁出口',
+      path: [
+        [0,315], [225,315], [250,285], [250,152], [285,120],
+        [495,120], [518,152], [518,395], [552,425], [728,425],
+        [758,395], [758,288], [788,262], [960,262]
+      ]
+    },
+    {
+      id: 'future', name: '無毒未來', diff: '專家', color: '#fde047',
+      imgSrc: 'future.jpg',
+      desc: '已對齊：S形太陽能溫室與池塘步道',
+      path: [
+        [0,432], [176,432], [205,402], [205,148], [238,118],
+        [365,118], [395,148], [395,402], [428,432], [552,432],
+        [585,402], [585,148], [618,118], [752,118], [782,148],
+        [782,318], [812,342], [960,342]
+      ]
+    }
+  ];
+
+  // 自動預載 4 張地圖圖片（若同資料夾有檔案或填了網址，會自動免上傳顯示！）
+  MAPS.forEach(m => {
+    if (!m.imgSrc) return;
+    const img = new Image();
+    img.onload = () => { mapBgImages[m.id] = img; renderMaps(); };
+    img.src = m.imgSrc;
+  });
+
+  const TOWERS = [
+    { id: 'mg', name: '拒毒哨站', icon: '🛡️', cost: 50, color: '#fbbf24', type: 'atk', range: 145, dmg: 14, fireRate: 0.32, splash: 0, slow: 0, shopPrice: 0, role: '基礎守護', desc: '反應迅速、造價低，第一時間阻擋誘惑。' },
+    { id: 'cannon', name: '健康廣播', icon: '📢', cost: 90, color: '#fb923c', type: 'atk', range: 165, dmg: 42, fireRate: 1.1, splash: 55, slow: 0, shopPrice: 0, role: '範圍宣導', desc: '強力廣播正能量，一次驅散大批誘惑。' },
+    { id: 'frost', name: '冷靜心靈', icon: '🧘', cost: 80, color: '#fcd34d', type: 'atk', range: 150, dmg: 10, fireRate: 0.75, splash: 42, slow: 0.45, shopPrice: 0, role: '減速冷靜', desc: '讓人保持清醒冷靜，大幅減慢誘惑靠近。' },
+    { id: 'sniper', name: '專業社工', icon: '🧑‍⚕️', cost: 130, color: '#fb7185', type: 'atk', range: 280, dmg: 95, fireRate: 1.75, splash: 0, slow: 0, shopPrice: 0, role: '遠程支援', desc: '精準介入輔導，專剋嚴重成癮危機。' },
+    { id: 'eco', name: '社區資助', icon: '🤝', cost: 110, color: '#f59e0b', type: 'eco', range: 0, dmg: 0, fireRate: 0, income: 32, incomeInterval: 5.5, shopPrice: 0, role: '支援點數', desc: '每 5.5 秒籌集 +32 支援點數，強化防線。' },
+    { id: 'spawn', name: '義工基地', icon: '🙋', cost: 140, color: '#fdba74', type: 'spawn', range: 130, dmg: 18, fireRate: 0, spawnInterval: 5.0, unitHp: 65, unitDmg: 18, unitSpeed: 72, shopPrice: 0, role: '派出義工', desc: '定期派出卡通義工士兵沿路線巡邏並攔截誘惑。' },
+    { id: 'flame', name: '運動熱情塔', icon: '🏃', cost: 120, color: '#f97316', type: 'atk', range: 125, dmg: 16, fireRate: 0.22, splash: 38, burn: 10, slow: 0, shopPrice: 80, role: '持續熱血', desc: '用健康運動熱情持續消滅毒品誘惑。' },
+    { id: 'grenadier', name: '正能量爆破', icon: '✨', cost: 160, color: '#ef4444', type: 'atk', range: 205, dmg: 78, fireRate: 1.25, splash: 82, slow: 0, shopPrice: 120, role: '超大範圍', desc: '釋放強力正能量衝擊，大範圍淨化假消息。' },
+    { id: 'plasma_eco', name: '健康基金', icon: '🏆', cost: 170, color: '#fde047', type: 'eco', range: 0, dmg: 0, fireRate: 0, income: 60, incomeInterval: 5.0, shopPrice: 140, role: '高階支援', desc: '穩定凝聚社區資源，每 5 秒產出 +60 點數。' },
+    { id: 'drone_bay', name: '青年支援站', icon: '🚀', cost: 200, color: '#ea580c', type: 'spawn', range: 160, dmg: 32, fireRate: 0, spawnInterval: 4.2, unitHp: 110, unitDmg: 32, unitSpeed: 98, shopPrice: 160, role: '精英義工', desc: '快速派出強化卡通義工士兵，壓制力極強。' },
+    { id: 'tesla', name: '法治閃電塔', icon: '⚖️', cost: 155, color: '#f59e0b', type: 'chain', range: 175, dmg: 44, fireRate: 0.72, chains: 4, shopPrice: 150, role: '連鎖打擊', desc: '法治力量連動，同時打擊最多 4 個誘惑。' },
+    { id: 'laser', name: '真相雷射塔', icon: '🔦', cost: 220, color: '#fb7185', type: 'beam', range: 295, dmg: 145, fireRate: 1.35, shopPrice: 200, role: '真相貫穿', desc: '以科學真相揭穿毒害，專剋大型危機 Boss。' },
+    { id: 'chrono', name: '自律水晶塔', icon: '💎', cost: 145, color: '#fda4af', type: 'atk', range: 190, dmg: 22, fireRate: 0.85, splash: 78, slow: 0.65, shopPrice: 170, role: '強力自律', desc: '強化自我控制力，減緩範圍內誘惑 65%。' },
+    { id: 'reactor', name: '希望總部', icon: '🏛️', cost: 260, color: '#facc15', type: 'eco', range: 0, dmg: 0, fireRate: 0, income: 105, incomeInterval: 4.8, shopPrice: 240, role: '頂級支援', desc: '全市禁毒支援核心，每 4.8 秒產出 +105 點數。' }
+  ];
+
+  const ENEMIES = {
+    normal: { id: 'normal', name: '好奇誘惑', hp: 55, speed: 62, gold: 10, dmg: 1, r: 12, color: '#e11d48' },
+    fast:   { id: 'fast',   name: '損友唆擺', hp: 38, speed: 108, gold: 12, dmg: 1, r: 10, color: '#facc15' },
+    tank:   { id: 'tank',   name: '成癮陷阱', hp: 165, speed: 40, gold: 22, dmg: 2, r: 16, color: '#b45309' },
+    swarm:  { id: 'swarm',  name: '網上假消息', hp: 28, speed: 88, gold: 7, dmg: 1, r: 9, color: '#fb7185' },
+    boss1:  { id: 'boss1',  name: 'K仔危機', hp: 1200, speed: 34, gold: 120, gems: 35, dmg: 5, r: 24, color: '#dc2626', boss: true },
+    boss2:  { id: 'boss2',  name: '大麻迷霧', hp: 2600, speed: 36, gold: 200, gems: 55, dmg: 7, r: 27, color: '#9a3412', boss: true },
+    boss3:  { id: 'boss3',  name: '冰毒危害', hp: 4600, speed: 38, gold: 320, gems: 90, dmg: 10, r: 30, color: '#f59e0b', boss: true }
+  };
+
+  const stars = Array.from({ length: 65 }, () => ({
+    x: Math.random() * W, y: Math.random() * H, r: 0.7 + Math.random() * 1.8,
+    alpha: 0.25 + Math.random() * 0.65, phase: Math.random() * Math.PI * 2,
+    spd: 0.6 + Math.random() * 1.4, drift: 4 + Math.random() * 10
+  }));
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  let selectedMap = MAPS[0], selectedMode = MODES[0];
+  let gameActive = false, paused = false, speed = 1, autoWave = false, autoWaveTimer = 0;
+  let gold = 260, hp = 20, wave = 0;
+  let towers = [], enemies = [], allies = [], bullets = [], particles = [], floatTexts = [], fxBeams = [], shockwaves = [];
+  let spawnQueue = [], spawnTimer = 0;
+  let selectedTowerDef = null, selectedPlaced = null, hoverPos = { x: -999, y: -999 };
+  let lastTime = 0, timeNow = 0;
+  let screenShake = 0;
+  let bossWarnTimer = 0;
+
+  function triggerBossEntrance(bossName) {
+    screenShake = 1.6;
+    bossWarnTimer = 2.6;
+    playBossSiren();
+    const bw = document.getElementById('boss-warning');
+    document.getElementById('bw-title').textContent = `🚨 ${bossName} 來襲！`;
+    bw.classList.add('show');
+    const st = selectedMap.path[0];
+    addShockwave(st[0], st[1], 110, '#e11d48');
+    addShockwave(st[0], st[1], 170, '#fbbf24');
+    spawnParticles(st[0], st[1], '#f43f5e', 30, true);
+  }
+
+  function isTowerUnlocked(def) { return def.shopPrice === 0 || save.unlocked.includes(def.id); }
+
+  function renderModes() {
+    const bar = document.getElementById('mode-bar'); bar.innerHTML = '';
+    MODES.forEach(m => {
+      const btn = document.createElement('button');
+      btn.className = `mode-btn ${m.cls}` + (selectedMode.id === m.id ? ' selected' : '');
+      btn.textContent = `${m.name}｜${m.desc}`;
+      btn.onclick = () => { selectedMode = m; renderModes(); };
+      bar.appendChild(btn);
+    });
+  }
+
+  function renderMaps() {
+    const grid = document.getElementById('map-grid'); grid.innerHTML = '';
+    MAPS.forEach(m => {
+      const hasBg = !!mapBgImages[m.id];
+      const card = document.createElement('div');
+      card.className = 'map-card' + (selectedMap.id === m.id ? ' selected' : '');
+      card.innerHTML = `
+        <canvas width="240" height="135"></canvas>
+        <div class="map-name"><span>${m.name}</span><span class="map-diff">${m.diff}</span></div>
+        <div class="map-desc">${m.desc}</div>
+        <button class="btn-map-up ${hasBg ? 'loaded' : ''}">${hasBg ? '✅ 已自動載入' : `🔄 備用上傳 (${m.imgSrc})`}</button>
+      `;
+      card.onclick = (e) => {
+        if (e.target.classList.contains('btn-map-up')) return;
+        selectedMap = m; renderMaps();
+      };
+      card.querySelector('.btn-map-up').onclick = (e) => {
+        e.stopPropagation();
+        uploadingMapId = m.id;
+        document.getElementById('single-map-upload').value = '';
+        document.getElementById('single-map-upload').click();
+      };
+      const c = card.querySelector('canvas').getContext('2d');
+      if (hasBg) {
+        c.drawImage(mapBgImages[m.id], 0, 0, 240, 135);
+      } else {
+        c.fillStyle = '#22110a'; c.fillRect(0, 0, 240, 135);
+      }
+      c.strokeStyle = hasBg ? m.color + 'cc' : m.color;
+      c.lineWidth = hasBg ? 3 : 5; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.setLineDash(hasBg ? [5, 4] : []);
+      c.beginPath(); m.path.forEach((p, i) => { const x = p[0] / W * 240, y = p[1] / H * 135; if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); }); c.stroke();
+      c.setLineDash([]);
+      grid.appendChild(card);
+    });
+  }
+
+  function renderShop() {
+    const grid = document.getElementById('shop-grid'); grid.innerHTML = '';
+    TOWERS.filter(t => t.shopPrice > 0).forEach(t => {
+      const owned = save.unlocked.includes(t.id);
+      const item = document.createElement('div');
+      item.className = 'shop-item' + (owned ? ' owned' : '');
+      item.innerHTML = `<div><div class="shop-item-head"><div class="shop-icon">${t.icon}</div><div><div class="shop-name">${t.name}</div><div class="shop-role">${t.role}</div></div></div><div class="shop-desc" style="margin-top:6px;">${t.desc}</div><div class="shop-stats" style="margin-top:6px;"><span>部署點數: 🛡️${t.cost}</span><span>${t.type === 'eco' ? '產出 +' + t.income : t.type === 'spawn' ? '義工體力 ' + t.unitHp : '守護力 ' + t.dmg}</span></div></div><button class="btn-buy ${owned ? 'owned' : ''}" ${owned || save.gems < t.shopPrice ? 'disabled' : ''}>${owned ? '✓ 已解鎖' : `解鎖 🏅 ${t.shopPrice}`}</button>`;
+      const btn = item.querySelector('button');
+      if (!owned) btn.onclick = () => { if (save.gems >= t.shopPrice) { save.gems -= t.shopPrice; save.unlocked.push(t.id); persist(); playTone(660, 0.14, 'triangle', 0.08); renderShop(); renderTowerBar(); } };
+      grid.appendChild(item);
+    });
+  }
+
+  function renderTowerBar() {
+    const bar = document.getElementById('tower-bar'); bar.innerHTML = '';
+    TOWERS.filter(isTowerUnlocked).forEach((t, idx) => {
+      const el = document.createElement('button');
+      el.className = 't-card' + (selectedTowerDef && selectedTowerDef.id === t.id ? ' selected' : '') + (gold < t.cost ? ' cant-afford' : '');
+      const iconHtml = spriteUrls[t.id] ? `<img src="${spriteUrls[t.id]}" alt="${t.name}">` : t.icon;
+      el.innerHTML = `<span class="t-tag">${idx < 9 ? idx + 1 : ''}</span><span class="t-icon">${iconHtml}</span><span class="t-name">${t.name}</span><span class="t-cost">🛡️${t.cost}</span>`;
+      el.onclick = () => { selectedPlaced = null; updateTowerPanel(); selectedTowerDef = (selectedTowerDef && selectedTowerDef.id === t.id) ? null : t; renderTowerBar(); };
+      bar.appendChild(el);
+    });
+  }
+
+  function resetGame() {
+    gold = selectedMode.gold; hp = selectedMode.hp; wave = 0; paused = false; autoWaveTimer = 0;
+    screenShake = 0; bossWarnTimer = 0;
+    document.getElementById('boss-warning').classList.remove('show');
+    towers = []; enemies = []; allies = []; bullets = []; particles = []; floatTexts = []; fxBeams = []; shockwaves = [];
+    spawnQueue = []; spawnTimer = 0; selectedTowerDef = null; selectedPlaced = null;
+    updateTowerPanel(); updateHUD(); renderTowerBar();
+    document.getElementById('ui-mode').textContent = selectedMode.name.replace('守護', '').replace('宣導', '').replace('挑戰', '').replace('防線', '');
+    document.getElementById('boss-bar').style.display = 'none';
+    document.getElementById('btn-next-wave').textContent = '開始第 1 波';
+    document.getElementById('btn-next-wave').disabled = false;
+    document.getElementById('result-overlay').classList.add('hidden');
+  }
+
+  function updateHUD() {
+    document.getElementById('ui-gold').textContent = Math.floor(gold);
+    document.getElementById('ui-hp').textContent = hp;
+    document.getElementById('ui-wave').textContent = wave;
+    document.getElementById('ui-maxwave').textContent = selectedMode.id === 'endless' ? '∞' : selectedMode.maxWaves;
+    document.getElementById('ui-gems').textContent = save.gems;
+  }
+
+  function startWave() {
+    if (selectedMode.id !== 'endless' && wave >= selectedMode.maxWaves) return;
+    if (spawnQueue.length > 0 || enemies.length > 0) return;
+    wave++; autoWaveTimer = 0; playTone(440, 0.12, 'sawtooth', 0.05);
+    const scale = (1 + (wave - 1) * 0.25) * selectedMode.hpMul;
+    const count = 7 + Math.min(wave, 25) * 2;
+    spawnQueue = [];
+    for (let i = 0; i < count; i++) {
+      let type = 'normal';
+      if (wave >= 2 && i % 4 === 1) type = 'fast';
+      if (wave >= 3 && i % 5 === 3) type = 'tank';
+      if (wave >= 4 && i % 3 === 2) type = 'swarm';
+      spawnQueue.push({ type, hpMul: scale, delay: (type === 'swarm' ? 0.34 : 0.62) / selectedMode.spdMul });
+    }
+    if (wave % 5 === 0) {
+      const bType = wave % 15 === 0 ? 'boss3' : wave % 10 === 0 ? 'boss2' : 'boss1';
+      spawnQueue.push({ type: bType, hpMul: Math.max(1, (wave / 10) * selectedMode.hpMul), delay: 1.4 });
+    }
+    spawnTimer = 0.2; updateHUD();
+    document.getElementById('btn-next-wave').textContent = `攔截中...`;
+    document.getElementById('btn-next-wave').disabled = true;
+  }
+
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - x1) * dx + (py - y1) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function canPlace(x, y) {
+    if (x < 28 || x > W - 28 || y < 28 || y > H - 28) return false;
+    const p = selectedMap.path;
+    for (let i = 0; i < p.length - 1; i++) if (distToSegment(x, y, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]) < 34) return false;
+    for (const t of towers) if (Math.hypot(x - t.x, y - t.y) < 38) return false;
+    return true;
+  }
+
+  function addFloat(x, y, text, color = '#fbbf24') { floatTexts.push({ x, y, text, color, life: 1.25 }); }
+  function spawnParticles(x, y, color, n = 6, star = false) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 35 + Math.random() * (star ? 140 : 85);
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color, life: (star ? 0.65 : 0.42) + Math.random() * 0.25, star });
+    }
+  }
+  function addShockwave(x, y, maxR, color) { shockwaves.push({ x, y, r: 6, maxR, color, life: 0.45 }); }
+
+  function updateTowerPanel() {
+    const p = document.getElementById('tower-panel');
+    if (!selectedPlaced) { p.style.display = 'none'; return; }
+    const t = selectedPlaced, upCost = Math.floor(t.cost * (0.75 * t.lv));
+    p.style.display = 'flex';
+    document.getElementById('tp-name').textContent = `${t.def.icon} ${t.def.name}`;
+    document.getElementById('tp-lv').textContent = `Lv.${t.lv}`;
+    let info = '';
+    if (t.def.type === 'eco') info = `產出: +${Math.floor(t.income)} 點數 / ${t.def.incomeInterval.toFixed(1)}s<br>累計籌集: ${t.totalEarned}`;
+    else if (t.def.type === 'spawn') info = `義工體力: ${Math.floor(t.unitHp)}<br>攔截力: ${Math.floor(t.unitDmg)}<br>派出間隔: ${t.spawnInterval.toFixed(1)}s`;
+    else info = `守護力: ${Math.floor(t.dmg)} | 範圍: ${Math.floor(t.range)}<br>速度: ${(1 / t.fireRate).toFixed(2)}/秒`;
+    document.getElementById('tp-stats').innerHTML = info;
+    const btnUp = document.getElementById('btn-upgrade');
+    btnUp.textContent = t.lv >= 4 ? '已最高級' : `強化 🛡️${upCost}`;
+    btnUp.disabled = t.lv >= 4 || gold < upCost;
+    document.getElementById('btn-sell').textContent = `撤除 +🛡️${Math.floor(t.spent * 0.7)}`;
+  }
+
+  document.getElementById('btn-upgrade').onclick = () => {
+    if (!selectedPlaced || selectedPlaced.lv >= 4) return;
+    const t = selectedPlaced, cost = Math.floor(t.cost * (0.75 * t.lv));
+    if (gold < cost) return;
+    gold -= cost; t.spent += cost; t.lv++;
+    if (t.def.type === 'eco') t.income = Math.floor(t.income * 1.48);
+    else if (t.def.type === 'spawn') { t.unitHp *= 1.38; t.unitDmg *= 1.35; t.spawnInterval = Math.max(2.2, t.spawnInterval * 0.88); }
+    else { t.dmg *= 1.4; t.range *= 1.07; t.fireRate = Math.max(0.12, t.fireRate * 0.9); }
+    playTone(580, 0.1, 'triangle', 0.06); spawnParticles(t.x, t.y, '#fbbf24', 12, true); addShockwave(t.x, t.y, 44, '#fb923c');
+    updateHUD(); updateTowerPanel(); renderTowerBar();
+  };
+
+  document.getElementById('btn-sell').onclick = () => {
+    if (!selectedPlaced) return;
+    gold += Math.floor(selectedPlaced.spent * 0.7); towers = towers.filter(x => x !== selectedPlaced); selectedPlaced = null;
+    playTone(260, 0.09, 'sine', 0.05); updateHUD(); updateTowerPanel(); renderTowerBar();
+  };
+
+  function getCanvasPos(e) {
+    const r = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX, clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: (clientX - r.left) * (W / r.width), y: (clientY - r.top) * (H / r.height) };
+  }
+
+  canvas.addEventListener('mousemove', e => { hoverPos = getCanvasPos(e); });
+  canvas.addEventListener('mouseleave', () => { hoverPos = { x: -999, y: -999 }; });
+  canvas.addEventListener('click', e => {
+    if (!gameActive) return;
+    const pos = getCanvasPos(e);
+    if (selectedTowerDef) {
+      if (gold >= selectedTowerDef.cost && canPlace(pos.x, pos.y)) {
+        gold -= selectedTowerDef.cost;
+        towers.push({
+          x: pos.x, y: pos.y, lv: 1, def: selectedTowerDef, cost: selectedTowerDef.cost, spent: selectedTowerDef.cost,
+          range: selectedTowerDef.range, dmg: selectedTowerDef.dmg, fireRate: selectedTowerDef.fireRate,
+          income: selectedTowerDef.income || 0, totalEarned: 0, ecoTimer: selectedTowerDef.incomeInterval || 5,
+          spawnInterval: selectedTowerDef.spawnInterval || 5, spawnTimer: 1.0,
+          unitHp: selectedTowerDef.unitHp || 0, unitDmg: selectedTowerDef.unitDmg || 0, unitSpeed: selectedTowerDef.unitSpeed || 70, cd: 0
+        });
+        playTone(520, 0.08, 'triangle', 0.06); spawnParticles(pos.x, pos.y, selectedTowerDef.color, 10, true); addShockwave(pos.x, pos.y, 38, selectedTowerDef.color);
+        updateHUD(); renderTowerBar();
+      }
+      return;
+    }
+    selectedPlaced = towers.find(t => Math.hypot(t.x - pos.x, t.y - pos.y) < 24) || null;
+    updateTowerPanel();
+  });
+
+  function update(dt) {
+    timeNow += dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+    if (bossWarnTimer > 0) {
+      bossWarnTimer -= dt;
+      if (bossWarnTimer <= 0) document.getElementById('boss-warning').classList.remove('show');
+    }
+
+    for (const s of stars) { s.y += s.drift * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+    if (!gameActive || paused) return;
+
+    if (spawnQueue.length > 0) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const next = spawnQueue.shift(), def = ENEMIES[next.type], start = selectedMap.path[0];
+        enemies.push({ x: start[0], y: start[1], wp: 1, def, hp: def.hp * next.hpMul, maxHp: def.hp * next.hpMul, speed: def.speed * selectedMode.spdMul, slowTimer: 0, slowStr: 0.45, burnTimer: 0, burnDmg: 0, distTraveled: 0 });
+        if (def.boss) triggerBossEntrance(def.name);
+        spawnTimer = next.delay;
+      }
+    }
+
+    for (const t of towers) {
+      if (t.def.type === 'eco') {
+        if (wave > 0 && (spawnQueue.length > 0 || enemies.length > 0)) {
+          t.ecoTimer -= dt;
+          if (t.ecoTimer <= 0) { t.ecoTimer = t.def.incomeInterval; gold += t.income; t.totalEarned += t.income; addFloat(t.x, t.y - 16, `+${Math.floor(t.income)}🛡️`, '#fbbf24'); spawnParticles(t.x, t.y, '#fde047', 6, true); updateHUD(); renderTowerBar(); if (selectedPlaced === t) updateTowerPanel(); }
+        }
+      } else if (t.def.type === 'spawn') {
+        if (wave > 0 && (spawnQueue.length > 0 || enemies.length > 0)) {
+          t.spawnTimer -= dt;
+          if (t.spawnTimer <= 0) { t.spawnTimer = t.spawnInterval; const end = selectedMap.path[selectedMap.path.length - 1]; allies.push({ x: end[0], y: end[1], wp: selectedMap.path.length - 2, hp: t.unitHp, maxHp: t.unitHp, dmg: t.unitDmg, speed: t.unitSpeed, color: t.def.color, r: 11 }); spawnParticles(t.x, t.y, t.def.color, 5); }
+        }
+      } else {
+        t.cd -= dt;
+        if (t.cd <= 0) {
+          let target = null, bestDist = -1;
+          for (const e of enemies) if (Math.hypot(e.x - t.x, e.y - t.y) <= t.range && e.distTraveled > bestDist) { bestDist = e.distTraveled; target = e; }
+          if (target) {
+            t.cd = t.fireRate;
+            if (t.def.type === 'chain') {
+              const hit = new Set([target]); let curr = target;
+              fxBeams.push({ pts: [[t.x, t.y], [curr.x, curr.y]], color: t.def.color, life: 0.18, width: 2.5 });
+              curr.hp -= t.dmg; spawnParticles(curr.x, curr.y, t.def.color, 4, true);
+              for (let c = 1; c < (t.def.chains || 3); c++) {
+                let nextE = null, minD = 120;
+                for (const e of enemies) if (!hit.has(e) && e.hp > 0) { const d = Math.hypot(e.x - curr.x, e.y - curr.y); if (d < minD) { minD = d; nextE = e; } }
+                if (!nextE) break; hit.add(nextE);
+                fxBeams.push({ pts: [[curr.x, curr.y], [nextE.x, nextE.y]], color: '#fde047', life: 0.18, width: 2 });
+                nextE.hp -= t.dmg * 0.8; spawnParticles(nextE.x, nextE.y, '#fde047', 3); curr = nextE;
+              }
+              playTone(880, 0.05, 'sawtooth', 0.02);
+            } else if (t.def.type === 'beam') {
+              fxBeams.push({ pts: [[t.x, t.y], [target.x, target.y]], color: t.def.color, life: 0.22, width: 4.5 });
+              target.hp -= t.dmg; spawnParticles(target.x, target.y, '#fda4af', 8, true); addShockwave(target.x, target.y, 26, '#fb7185'); playTone(320, 0.08, 'triangle', 0.03);
+            } else {
+              bullets.push({ x: t.x, y: t.y, target, dmg: t.dmg, speed: 470, color: t.def.color, splash: t.def.splash || 0, slow: t.def.slow || 0, burn: t.def.burn || 0 });
+              playTone(t.def.id === 'sniper' ? 190 : 720, 0.04, 'square', 0.018);
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i]; if (!b.target || b.target.hp <= 0) { bullets.splice(i, 1); continue; }
+      const dx = b.target.x - b.x, dy = b.target.y - b.y, d = Math.hypot(dx, dy);
+      if (d < 14) {
+        if (b.splash > 0) {
+          spawnParticles(b.target.x, b.target.y, b.color, 8, b.splash >= 70); addShockwave(b.target.x, b.target.y, b.splash, b.color);
+          for (const e of enemies) if (Math.hypot(e.x - b.target.x, e.y - b.target.y) <= b.splash) { e.hp -= b.dmg; if (b.slow) { e.slowTimer = 2.4; e.slowStr = b.slow; } if (b.burn) { e.burnTimer = 2.6; e.burnDmg = b.burn; } }
+        } else {
+          b.target.hp -= b.dmg; if (b.slow) { b.target.slowTimer = 2.2; b.target.slowStr = b.slow; } if (b.burn) { b.target.burnTimer = 2.5; b.target.burnDmg = b.burn; } spawnParticles(b.target.x, b.target.y, b.color, 3);
+        }
+        bullets.splice(i, 1);
+      } else { b.x += (dx / d) * b.speed * dt; b.y += (dy / d) * b.speed * dt; }
+    }
+
+    for (let i = allies.length - 1; i >= 0; i--) {
+      const a = allies[i], hitEnemy = enemies.find(e => Math.hypot(e.x - a.x, e.y - a.y) < e.def.r + a.r + 6);
+      if (hitEnemy) { hitEnemy.hp -= a.dmg; a.hp -= hitEnemy.def.boss ? 999 : hitEnemy.def.hp * 0.25 + 15; spawnParticles(a.x, a.y, a.color, 6); if (a.hp <= 0) { allies.splice(i, 1); continue; } }
+      const targetPt = selectedMap.path[a.wp]; if (!targetPt) { allies.splice(i, 1); continue; }
+      const dx = targetPt[0] - a.x, dy = targetPt[1] - a.y, d = Math.hypot(dx, dy);
+      if (d < 8) { a.wp--; if (a.wp < 0) allies.splice(i, 1); } else { a.x += (dx / d) * a.speed * dt; a.y += (dy / d) * a.speed * dt; }
+    }
+
+    let activeBoss = null;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i]; if (e.burnTimer > 0) { e.burnTimer -= dt; e.hp -= e.burnDmg * dt * 2.2; }
+      if (e.hp <= 0) {
+        gold += e.def.gold;
+        if (e.def.gems) { const gGain = Math.round(e.def.gems * selectedMode.gemMul); save.gems += gGain; addFloat(e.x, e.y - 24, `+${gGain}🏅`, '#fde68a'); persist(); }
+        spawnParticles(e.x, e.y, e.def.color, e.def.boss ? 28 : 9, !!e.def.boss); if (e.def.boss) addShockwave(e.x, e.y, 90, e.def.color);
+        enemies.splice(i, 1); updateHUD(); renderTowerBar(); continue;
+      }
+      if (e.def.boss) activeBoss = e; if (e.slowTimer > 0) e.slowTimer -= dt;
+      const spd = e.speed * (e.slowTimer > 0 ? (1 - e.slowStr) : 1), pt = selectedMap.path[e.wp];
+      const dx = pt[0] - e.x, dy = pt[1] - e.y, d = Math.hypot(dx, dy);
+      if (d < 6) { e.wp++; if (e.wp >= selectedMap.path.length) { hp -= e.def.dmg; enemies.splice(i, 1); playTone(140, 0.2, 'sawtooth', 0.08); updateHUD(); if (hp <= 0) endGame(false); continue; } }
+      else { e.x += (dx / d) * spd * dt; e.y += (dy / d) * spd * dt; e.distTraveled += spd * dt; }
+    }
+
+    const bossBar = document.getElementById('boss-bar');
+    if (activeBoss) { bossBar.style.display = 'block'; document.getElementById('boss-name').textContent = `⚠️ ${activeBoss.def.name}`; document.getElementById('boss-fill').style.width = `${Math.max(0, activeBoss.hp / activeBoss.maxHp * 100)}%`; }
+    else bossBar.style.display = 'none';
+
+    for (let i = fxBeams.length - 1; i >= 0; i--) { fxBeams[i].life -= dt; if (fxBeams[i].life <= 0) fxBeams.splice(i, 1); }
+    for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.life -= dt; s.r += (s.maxR - s.r) * Math.min(1, dt * 11); if (s.life <= 0) shockwaves.splice(i, 1); }
+    for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
+    for (let i = floatTexts.length - 1; i >= 0; i--) { const f = floatTexts[i]; f.y -= 28 * dt; f.life -= dt; if (f.life <= 0) floatTexts.splice(i, 1); }
+
+    if (wave > 0 && spawnQueue.length === 0 && enemies.length === 0) {
+      const btn = document.getElementById('btn-next-wave');
+      if (selectedMode.id !== 'endless' && wave >= selectedMode.maxWaves) endGame(true);
+      else if (btn.disabled) {
+        const bonus = 30 + wave * 8, gemBonus = Math.round(5 * selectedMode.gemMul);
+        gold += bonus; save.gems += gemBonus; persist();
+        addFloat(W / 2, 66, `成功抵禦！+${bonus}🛡️ +${gemBonus}🏅`, '#fbbf24');
+        btn.disabled = false; btn.textContent = `開始第 ${wave + 1} 波`; autoWaveTimer = 1.5; updateHUD(); renderTowerBar();
+      } else if (autoWave) {
+        autoWaveTimer -= dt; btn.textContent = `自動 ${Math.max(0, autoWaveTimer).toFixed(1)}s`;
+        if (autoWaveTimer <= 0) startWave();
+      }
+    }
+  }
+
+  function endGame(win) {
+    gameActive = false;
+    const reward = Math.round((win ? 80 : wave * 4) * selectedMode.gemMul);
+    save.gems += reward; persist();
+    document.getElementById('res-title').textContent = win ? '🎉 守護健康成功！' : '⚠️ 健康防線受損';
+    document.getElementById('res-title').style.color = win ? '#fbbf24' : '#fb7185';
+    document.getElementById('res-desc').textContent = `${selectedMode.name}｜抵禦第 ${wave} 波，獲得 🏅 ${reward} 禁毒勳章`;
+    document.getElementById('res-tip').textContent = `💡 禁毒小貼士：${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+    document.getElementById('result-overlay').classList.remove('hidden');
+  }
+
+  function drawStar(x, y, r, color) {
+    ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      const b = a + Math.PI / 4; ctx.lineTo(x + Math.cos(b) * (r * 0.35), y + Math.sin(b) * (r * 0.35));
+    }
+    ctx.closePath(); ctx.fill();
+  }
+
+  function draw() {
+    ctx.save();
+    // ★ Boss 出場畫面微震動
+    if (screenShake > 0) {
+      const amt = screenShake * 6;
+      ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
+    }
+
+    const bgImg = mapBgImages[selectedMap.id];
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#1b0d08';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.08)'; ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x += GRID) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y <= H; y += GRID) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    }
+
+    for (const s of stars) {
+      const tw = 0.4 + 0.6 * Math.sin(timeNow * s.spd + s.phase);
+      ctx.globalAlpha = s.alpha * tw * (bgImg ? 0.45 : 1);
+      ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      if (s.r > 2.1) drawStar(s.x, s.y, s.r * 2.2, '#fbbf24');
+    }
+    ctx.globalAlpha = 1;
+
+    const p = selectedMap.path;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (!bgImg) {
+      ctx.strokeStyle = 'rgba(67, 32, 18, 0.92)'; ctx.lineWidth = 44;
+      ctx.beginPath(); p.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.stroke();
+    }
+    ctx.strokeStyle = bgImg ? selectedMap.color + '88' : selectedMap.color + '66';
+    ctx.lineWidth = bgImg ? 2.5 : 3;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath(); p.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (selectedTowerDef && hoverPos.x > 0) {
+      const ok = canPlace(hoverPos.x, hoverPos.y) && gold >= selectedTowerDef.cost;
+      if (selectedTowerDef.range > 0) {
+        ctx.fillStyle = ok ? 'rgba(251, 191, 36, 0.16)' : 'rgba(244, 63, 94, 0.18)';
+        ctx.strokeStyle = ok ? 'rgba(251, 191, 36, 0.7)' : 'rgba(244, 63, 94, 0.7)';
+        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(hoverPos.x, hoverPos.y, selectedTowerDef.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.globalAlpha = ok ? 0.92 : 0.45;
+      const sp = sprites[selectedTowerDef.id];
+      if (sp) ctx.drawImage(sp, hoverPos.x - 24, hoverPos.y - 24, 48, 48);
+      else { ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(selectedTowerDef.icon, hoverPos.x, hoverPos.y); }
+      ctx.globalAlpha = 1;
+    }
+
+    if (selectedPlaced && selectedPlaced.range > 0) {
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.14)'; ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(selectedPlaced.x, selectedPlaced.y, selectedPlaced.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    for (const s of shockwaves) {
+      ctx.globalAlpha = Math.max(0, s.life * 2.2); ctx.strokeStyle = s.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const t of towers) {
+      const sp = sprites[t.def.id];
+      if (sp) {
+        if (selectedPlaced === t) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(t.x, t.y, 24, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.drawImage(sp, t.x - 26, t.y - 28, 52, 52);
+      } else {
+        ctx.fillStyle = 'rgba(54, 26, 15, 0.95)'; ctx.strokeStyle = t.def.color; ctx.lineWidth = selectedPlaced === t ? 3 : 2;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.def.icon, t.x, t.y + 1);
+      }
+      if (t.lv > 1) { ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★'.repeat(t.lv - 1), t.x, t.y - 28); }
+    }
+
+    for (const bm of fxBeams) {
+      ctx.globalAlpha = Math.max(0, bm.life * 4.5); ctx.strokeStyle = bm.color; ctx.lineWidth = bm.width;
+      ctx.beginPath(); bm.pts.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const a of allies) {
+      const bob = Math.sin(timeNow * 10 + a.x * 0.05) * 2;
+      if (soldierSprite) ctx.drawImage(soldierSprite, a.x - 19, a.y - 21 + bob, 38, 38);
+      else {
+        ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y + bob, a.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff7ed'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛡️', a.x, a.y + bob);
+      }
+    }
+
+    for (const e of enemies) {
+      const sp = sprites[e.def.id], bob = Math.sin(timeNow * 8 + e.distTraveled * 0.05) * 2.5;
+      if (sp) {
+        const size = e.def.boss ? 62 : e.def.r * 3.1;
+        if (e.slowTimer > 0) ctx.filter = 'sepia(1) hue-rotate(15deg) saturate(2)';
+        ctx.drawImage(sp, e.x - size / 2, e.y - size / 2 + bob, size, size); ctx.filter = 'none';
+      } else {
+        ctx.fillStyle = e.slowTimer > 0 ? '#fcd34d' : e.def.color; ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.def.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (e.burnTimer > 0) { ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.def.r + 3, 0, Math.PI * 2); ctx.stroke(); }
+      const bw = e.def.boss ? 56 : e.def.r * 2.3, by = e.y - (e.def.boss ? 34 : e.def.r + 12) + bob;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(e.x - bw / 2, by, bw, 4.5);
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(e.x - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 4.5);
+    }
+
+    for (const b of bullets) { ctx.fillStyle = b.color; ctx.shadowColor = b.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 5 : 3.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.shadowBlur = 0;
+
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life * 2);
+      if (pt.star) drawStar(pt.x, pt.y, 4.5, pt.color);
+      else { ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    for (const f of floatTexts) { ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const dt = Math.min(0.05, (ts - lastTime) / 1000) * speed; lastTime = ts;
+    update(dt); draw(); requestAnimationFrame(loop);
+  }
+
+  document.getElementById('btn-start-game').onclick = () => { document.getElementById('menu-overlay').classList.add('hidden'); resetGame(); gameActive = true; };
+  document.getElementById('btn-open-shop').onclick = () => { renderShop(); document.getElementById('shop-overlay').classList.remove('hidden'); };
+  document.getElementById('btn-close-shop').onclick = () => { document.getElementById('shop-overlay').classList.add('hidden'); };
+  document.getElementById('btn-home').onclick = () => { gameActive = false; document.getElementById('menu-overlay').classList.remove('hidden'); };
+  document.getElementById('btn-res-home').onclick = () => { document.getElementById('result-overlay').classList.add('hidden'); document.getElementById('menu-overlay').classList.remove('hidden'); };
+  document.getElementById('btn-retry').onclick = () => { resetGame(); gameActive = true; };
+  document.getElementById('btn-next-wave').onclick = startWave;
+
+  document.getElementById('btn-auto').onclick = (e) => {
+    autoWave = !autoWave; e.target.classList.toggle('auto-on', autoWave); e.target.textContent = autoWave ? '⚡自動ON' : '⚡自動';
+    if (autoWave && gameActive && spawnQueue.length === 0 && enemies.length === 0 && !document.getElementById('btn-next-wave').disabled) autoWaveTimer = 0.8;
+  };
+
+  [1, 2, 3].forEach(s => { document.getElementById(`btn-s${s}`).onclick = () => { speed = s; [1, 2, 3].forEach(k => document.getElementById(`btn-s${k}`).classList.toggle('active', k === s)); }; });
+  document.getElementById('btn-pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶️' : '⏸'; };
+  document.getElementById('btn-sound').onclick = (e) => { soundOn = !soundOn; e.target.textContent = soundOn ? '🔊' : '🔇'; };
+
+  window.addEventListener('keydown', e => {
+    if (!gameActive) return;
+    if (e.code === 'Space') { e.preventDefault(); startWave(); }
+    if (e.key === 'Escape') { selectedTowerDef = null; selectedPlaced = null; updateTowerPanel(); renderTowerBar(); }
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 9) { const list = TOWERS.filter(isTowerUnlocked); if (list[n - 1]) { selectedTowerDef = list[n - 1]; selectedPlaced = null; updateTowerPanel(); renderTowerBar(); } }
+  });
+
+  persist(); renderModes(); renderMaps(); renderTowerBar(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
 </html>
